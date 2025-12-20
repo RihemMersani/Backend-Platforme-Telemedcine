@@ -2,7 +2,6 @@ package com.mycompany.platforme_telemedcine.RestControllers;
 
 import com.mycompany.platforme_telemedcine.Models.Administrateur;
 import com.mycompany.platforme_telemedcine.Services.AdministrateurService;
-import com.mycompany.platforme_telemedcine.dto.AdminDashboardResponse;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
@@ -16,10 +15,6 @@ public class AdministrateurRestController {
     private AdministrateurService administrateurService;
 
     // ✅ IMPORTANT : c’est ça qui manque chez toi (GET)
-    @GetMapping("/dashboard")
-    public ResponseEntity<AdminDashboardResponse> dashboard() {
-        return ResponseEntity.ok(administrateurService.getAdminDashboard());
-    }
 
     @PostMapping
     public ResponseEntity<Administrateur> addAdministrateur(@RequestBody Administrateur administrateur) {

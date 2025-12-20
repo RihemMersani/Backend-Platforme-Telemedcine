@@ -16,30 +16,31 @@ public class DossierMedical {
     @JoinColumn(name = "patient_id")
     private Patient patient;
 
-    // champs liés au document
+    // champs métier
     @Column(nullable = false)
     private String title;
 
-    @Column(columnDefinition = "TEXT")
+    @Column(length = 1000)
     private String description;
 
-    // ✅ champs nécessaires pour ton UI React (corrige setMedecin/setType/setNotes/setDate)
     private String medecin;
 
-    private String type;   // Consultation / Suivi / Diagnostic / Ordonnance
+    private String type; // Consultation / Suivi / Diagnostic / Ordonnance
 
     @Column(columnDefinition = "TEXT")
     private String notes;
 
     private LocalDate date;
 
-    // ✅ champs fichier (corrige setFileType/setFileData/getFileData)
+    // fichiers (URL seulement, comme la base)
+    @Column(name = "file_name")
     private String fileName;
+
+    @Column(name = "file_type")
     private String fileType;
 
-    @Lob
-    @Column(columnDefinition = "LONGBLOB")
-    private byte[] fileData;
+    @Column(name = "file_url")
+    private String fileUrl;
 
     // ===== Constructors =====
     public DossierMedical() {}
@@ -75,6 +76,6 @@ public class DossierMedical {
     public String getFileType() { return fileType; }
     public void setFileType(String fileType) { this.fileType = fileType; }
 
-    public byte[] getFileData() { return fileData; }
-    public void setFileData(byte[] fileData) { this.fileData = fileData; }
+    public String getFileUrl() { return fileUrl; }
+    public void setFileUrl(String fileUrl) { this.fileUrl = fileUrl; }
 }

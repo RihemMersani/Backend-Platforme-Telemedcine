@@ -8,13 +8,5 @@ import java.util.List;
 
 @Repository
 public interface DossierMedicalRepository extends JpaRepository<DossierMedical, Long> {
-
-    // utilisé par: getDossiersByPatientId
-    List<DossierMedical> findByPatientId(Long patientId);
-
-    // utilisé par: getDocumentCountByPatient
-    long countByPatientId(Long patientId);
-
-    // utilisé par: getDocumentFile
-    DossierMedical findFirstByFileName(String fileName);
+    List<DossierMedical> findByPatient_Id(Long patientId);
 }
