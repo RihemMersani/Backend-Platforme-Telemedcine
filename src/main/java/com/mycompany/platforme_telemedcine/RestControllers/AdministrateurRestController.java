@@ -37,6 +37,7 @@ public class AdministrateurRestController {
             return new ResponseEntity<>(HttpStatus.NOT_FOUND);
         }
     }
+    
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteAdministrateur(@PathVariable Long id) {
