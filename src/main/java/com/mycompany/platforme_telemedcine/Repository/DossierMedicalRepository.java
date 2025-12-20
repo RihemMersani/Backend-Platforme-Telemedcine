@@ -9,10 +9,12 @@ import java.util.List;
 @Repository
 public interface DossierMedicalRepository extends JpaRepository<DossierMedical, Long> {
 
-    // Only keep essential methods
-    List<DossierMedical> findByPatientIdOrderByUploadDateDesc(Long patientId);
+    // utilisé par: getDossiersByPatientId
+    List<DossierMedical> findByPatientId(Long patientId);
 
-    // Simple count for patient
+    // utilisé par: getDocumentCountByPatient
     long countByPatientId(Long patientId);
-}
 
+    // utilisé par: getDocumentFile
+    DossierMedical findFirstByFileName(String fileName);
+}

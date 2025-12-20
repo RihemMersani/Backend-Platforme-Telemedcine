@@ -20,8 +20,9 @@ public class ConsultationServiceImp implements ConsultationService {
 
     @Override
     public Consultation getConsultationById(Long id) {
-        return consultationRepository.findConsultationById(id);
+        return consultationRepository.findById(id).orElse(null);
     }
+
 
     @Override
     public Consultation updateConsultation(Consultation consultation) {

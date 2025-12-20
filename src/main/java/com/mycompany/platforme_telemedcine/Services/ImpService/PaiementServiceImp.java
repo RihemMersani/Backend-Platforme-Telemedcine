@@ -16,7 +16,7 @@ public class PaiementServiceImp implements PaiementService {
 
     @Override
     public Paiement getPaiementById(Long id) {
-        return paiementRepository.findPaiementById(id);
+        return paiementRepository.findById(id).orElse(null);
     }
 
     @Override

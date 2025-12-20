@@ -11,8 +11,11 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Date;
 import java.util.List;
+import java.util.stream.Collectors;
 
+@CrossOrigin(origins = {"http://localhost:3000", "http://localhost:5173"})
 @RestController
 @RequestMapping("/api/paiement")
 public class PaiementRestController {
@@ -26,82 +29,135 @@ public class PaiementRestController {
     @Autowired
     RapportFinancierService rapportFinancierService;
 
+    // DTO SAFE (évite erreurs JSON Hibernate)
+    public static class PaiementDTO {
+        public Long id;
+        public Double montant;
+        public Date datePaiement;
+        public String status;
+        public String factureURL;
+
+        public Long patientId;
+        public String patientNomComplet;
+
+        public Long rapportFinancierId;
+    }
+
+    private PaiementDTO toDTO(Paiement p) {
+        PaiementDTO dto = new PaiementDTO();
+        dto.id = p.getId();
+        dto.montant = p.getMontant();
+        dto.datePaiement = p.getDatePaiement();
+        dto.status = p.getStatus();
+        dto.factureURL = p.getFactureURL();
+
+        if (p.getPatient() != null) {
+            dto.patientId = p.getPatient().getId();
+            // Patient extends User => nom/prenom sont souvent dans User
+            String prenom = "";
+            String nom = "";
+            try { prenom = (String) p.getPatient().getClass().getMethod("getPrenom").invoke(p.getPatient()); } catch (Exception ignored) {}
+            try { nom = (String) p.getPatient().getClass().getMethod("getNom").invoke(p.getPatient()); } catch (Exception ignored) {}
+            String full = (prenom + " " + nom).trim();
+            dto.patientNomComplet = full.isEmpty() ? ("Patient #" + dto.patientId) : full;
+        }
+
+        if (p.getRapportFinancier() != null) {
+            dto.rapportFinancierId = p.getRapportFinancier().getId();
+        }
+
+        return dto;
+    }
 
     @PostMapping("/add/{patientId}")
-    public ResponseEntity<Paiement> addPaiement(@PathVariable Long patientId, @RequestBody Paiement paiement) {
+    public ResponseEntity<?> addPaiement(@PathVariable Long patientId, @RequestBody Paiement paiement) {
         try {
-            Patient p1 = patientService.getPatientById(patientId);
-            paiement.setPatient(p1);
-            Paiement paiement1 = paiementService.createPaiement(paiement);
-            return new ResponseEntity<>(paiement1, HttpStatus.CREATED);
+            Patient patient = patientService.getPatientById(patientId);
+            if (patient == null) return new ResponseEntity<>("Patient introuvable", HttpStatus.NOT_FOUND);
+
+            paiement.setPatient(patient);
+            Paiement saved = paiementService.createPaiement(paiement);
+            return new ResponseEntity<>(toDTO(saved), HttpStatus.CREATED);
+
         } catch (Exception e) {
-            return new ResponseEntity<>(HttpStatus.INTERNAL_SERVER_ERROR);
+            return new ResponseEntity<>("Erreur serveur: " + e.getMessage(), HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
 
-    @PostMapping("/add2/{patientId}/{RapportFinanicierId}")
-    public ResponseEntity<Paiement> addPaiement2(@PathVariable Long patientId, @PathVariable Long RapportFinanicierId, @RequestBody Paiement paiement) {
+    @PostMapping("/add2/{patientId}/{rapportFinancierId}")
+    public ResponseEntity<?> addPaiement2(@PathVariable Long patientId,
+                                          @PathVariable Long rapportFinancierId,
+                                          @RequestBody Paiement paiement) {
         try {
-            Patient p1 = patientService.getPatientById(patientId);
-            RapportFinancier f1 = rapportFinancierService.getRapportFinancierById(RapportFinanicierId);
-            paiement.setRapportFinancier(f1);
-            paiement.setPatient(p1);
-            Paiement paiement1 = paiementService.createPaiement(paiement);
-            return new ResponseEntity<>(paiement1, HttpStatus.CREATED);
+            Patient patient = patientService.getPatientById(patientId);
+            if (patient == null) return new ResponseEntity<>("Patient introuvable", HttpStatus.NOT_FOUND);
+
+            RapportFinancier rf = rapportFinancierService.getRapportFinancierById(rapportFinancierId);
+            if (rf == null) return new ResponseEntity<>("RapportFinancier introuvable", HttpStatus.NOT_FOUND);
+
+            paiement.setPatient(patient);
+            paiement.setRapportFinancier(rf);
+
+            Paiement saved = paiementService.createPaiement(paiement);
+            return new ResponseEntity<>(toDTO(saved), HttpStatus.CREATED);
+
         } catch (Exception e) {
-            return new ResponseEntity<>(HttpStatus.INTERNAL_SERVER_ERROR);
+            return new ResponseEntity<>("Erreur serveur: " + e.getMessage(), HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
-
 
     @GetMapping
-    public ResponseEntity<List<Paiement>> getAllPaiements() {
-        List<Paiement> paiements = paiementService.getAllPaiements();
-        if (paiements.isEmpty()) {
-            return new ResponseEntity<>(HttpStatus.NO_CONTENT);
+    public ResponseEntity<?> getAllPaiements() {
+        try {
+            List<Paiement> paiements = paiementService.getAllPaiements();
+            List<PaiementDTO> dtos = paiements.stream().map(this::toDTO).collect(Collectors.toList());
+            return new ResponseEntity<>(dtos, HttpStatus.OK);
+        } catch (Exception e) {
+            return new ResponseEntity<>("Erreur serveur: " + e.getMessage(), HttpStatus.INTERNAL_SERVER_ERROR);
         }
-        return new ResponseEntity<>(paiements, HttpStatus.OK);
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Paiement> getPaiementById(@PathVariable Long id) {
-        Paiement paiement = paiementService.getPaiementById(id);
-        if (paiement!=null) {
-            return new ResponseEntity<>(paiement, HttpStatus.OK);
-        }else {
-            return new ResponseEntity<>(HttpStatus.NOT_FOUND);
+    public ResponseEntity<?> getPaiementById(@PathVariable Long id) {
+        try {
+            Paiement paiement = paiementService.getPaiementById(id);
+            if (paiement == null) return new ResponseEntity<>("Paiement introuvable", HttpStatus.NOT_FOUND);
+            return new ResponseEntity<>(toDTO(paiement), HttpStatus.OK);
+        } catch (Exception e) {
+            return new ResponseEntity<>("Erreur serveur: " + e.getMessage(), HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
 
     @PatchMapping("/{id}")
-    public ResponseEntity<Paiement> updatePaiement(@PathVariable Long id, @RequestBody Paiement paiement) {
-        Paiement p1 = paiementService.getPaiementById(id);
-        if (p1 == null) {
-            return new ResponseEntity<>(HttpStatus.NOT_FOUND);
-        } if (paiement.getMontant()!= null){
-            p1.setMontant(paiement.getMontant());
-        }
-        if (paiement.getDatePaiement() != null) {
-            p1.setDatePaiement(paiement.getDatePaiement());
-        }
-        if(paiement.getStatus()!= null){
-            p1.setStatus(paiement.getStatus());
-        }
-        if(paiement.getFactureURL()!= null){
-            p1.setFactureURL(paiement.getFactureURL());
-        }
+    public ResponseEntity<?> updatePaiement(@PathVariable Long id, @RequestBody Paiement paiement) {
+        try {
+            Paiement p1 = paiementService.getPaiementById(id);
+            if (p1 == null) return new ResponseEntity<>("Paiement introuvable", HttpStatus.NOT_FOUND);
 
-        Paiement updated = paiementService.updatePaiement(p1);
-        return new ResponseEntity<>(updated, HttpStatus.OK);
+            if (paiement.getMontant() != null) p1.setMontant(paiement.getMontant());
+            if (paiement.getDatePaiement() != null) p1.setDatePaiement(paiement.getDatePaiement());
+            if (paiement.getStatus() != null) p1.setStatus(paiement.getStatus());
+            if (paiement.getFactureURL() != null) p1.setFactureURL(paiement.getFactureURL());
+
+            Paiement updated = paiementService.updatePaiement(p1);
+            return new ResponseEntity<>(toDTO(updated), HttpStatus.OK);
+
+        } catch (Exception e) {
+            return new ResponseEntity<>("Erreur serveur: " + e.getMessage(), HttpStatus.INTERNAL_SERVER_ERROR);
+        }
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Paiement> deletePaiement(@PathVariable Long id) {
-        try{
+    public ResponseEntity<?> deletePaiement(@PathVariable Long id) {
+        try {
+            Paiement p1 = paiementService.getPaiementById(id);
+            if (p1 == null) return new ResponseEntity<>("Paiement introuvable", HttpStatus.NOT_FOUND);
+
             paiementService.deletePaiementById(id);
             return new ResponseEntity<>(HttpStatus.NO_CONTENT);
+
         } catch (Exception e) {
-            return new ResponseEntity<>(HttpStatus.INTERNAL_SERVER_ERROR);
+            return new ResponseEntity<>("Erreur serveur: " + e.getMessage(), HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
 }
